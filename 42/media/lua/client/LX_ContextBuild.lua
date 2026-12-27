@@ -13,6 +13,7 @@
     After each build the cursor stays active so you can keep building (like B41).
 
     v1.1.0 - every label is translatable (EN/ES), menu can be switched off in the options.
+    v1.2.0 - tooltips are written when an option is highlighted, not all at once on opening.
 ]]
 
 LXContextBuild = LXContextBuild or {}
@@ -129,9 +130,10 @@ local function perkName(perk)
 end
 
 -- ---------------------------------------------------------------- tooltip
-local function buildTooltip(player, entry, info, counts, uses)
+-- Fills the menu's tooltip for one recipe. Runs when the option is highlighted: writing all of
+-- them up front meant building every recipe's text each time the menu opened, seen or not.
+local function fillTooltip(tip, player, entry, info, counts, uses)
     local recipe = entry.recipe
-    local tip = ISWorldObjectContextMenu.addToolTip()
     tip:setName(entry.display)
     local d = ""
 
@@ -181,8 +183,7 @@ local function buildTooltip(player, entry, info, counts, uses)
     end
     tip.description = d
     local ok, tex = pcall(recipe.getIconTexture, recipe)
-    if ok and tex then tip.texture = tex end
-    return tip
+    tip.texture = ok and tex or nil
 end
 
 -- ---------------------------------------------------------------- build (cursor)
@@ -237,11 +238,17 @@ function M.onBuild(player, entry, logic)
 end
 
 -- ---------------------------------------------------------------- menu
-local function addEntry(menu, player, entry, logic, counts, uses)
+local function addEntry(menu, tip, player, entry, logic, counts, uses)
     local info = logic:getCachedRecipeInfo(entry.recipe)
     local option = menu:addOption(entry.display, player, M.onBuild, entry, logic)
     if not info:isAvailable() then option.notAvailable = true end
-    option.toolTip = buildTooltip(player, entry, info, counts, uses)
+    option.toolTip = tip
+    option.onHighlightParams = {}
+    option.onHighlight = function(_, _, highlighted)
+        if not highlighted then return end
+        local ok, err = pcall(fillTooltip, tip, player, entry, info, counts, uses)
+        if not ok then log("tooltip: " .. tostring(err)) end
+    end
 end
 
 local function countAvailable(list, logic)
@@ -274,7 +281,8 @@ local function fillMenu(player, context, worldobjects)
             context:addSubMenu(catOption, catMenu)
 
             if #entries <= M.MAX_FLAT then
-                for _, e in ipairs(entries) do addEntry(catMenu, player, e, logic, counts, uses) end
+                local tip = ISWorldObjectContextMenu.addToolTip()
+                for _, e in ipairs(entries) do addEntry(catMenu, tip, player, e, logic, counts, uses) end
             else
                 -- subgroups in M.GROUPS order, "Others" last
                 local byGroup, order = {}, {}
@@ -292,7 +300,8 @@ local function fillMenu(player, context, worldobjects)
                     local gOption = catMenu:addOption(gText, worldobjects, nil)
                     local gMenu = catMenu:getNew(catMenu)
                     context:addSubMenu(gOption, gMenu)
-                    for _, e in ipairs(list) do addEntry(gMenu, player, e, logic, counts, uses) end
+                    local tip = ISWorldObjectContextMenu.addToolTip()
+                    for _, e in ipairs(list) do addEntry(gMenu, tip, player, e, logic, counts, uses) end
                 end
             end
         end

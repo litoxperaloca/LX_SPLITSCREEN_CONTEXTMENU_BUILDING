@@ -6,7 +6,7 @@
 
 > B42's build window is wider than half a screen. In split-screen you simply cannot use it. This puts building back in the context menu.
 
-`Project Zomboid B42.21+` · `v1.1.0` · `CC0`
+`Project Zomboid B42.21+` · `v1.2.0` · `CC0`
 
 [English](#english) · [Español](#español) · [Русский](#русский)
 

@@ -2,6 +2,12 @@
 
 All notable changes to **LX Split-Screen Quick Build**.
 
+## v1.2.0
+
+### Changed in this version
+
+- Opening the context menu is much cheaper: recipe tooltips are written when you highlight an option, not all of them on opening.
+
 ## v1.1.0
 
 Update to an already published mod. Earlier versions are on the Workshop page.
