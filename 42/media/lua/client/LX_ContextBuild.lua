@@ -12,14 +12,17 @@
                             A builds, B cancels), consumes materials and starts the action.
     After each build the cursor stays active so you can keep building (like B41).
 
-    v1.1.0 - every label is translatable (EN/ES), menu can be switched off in the options.
-    v1.2.0 - tooltips are written when an option is highlighted, not all at once on opening.
+    NOTHING IS WORKED OUT UNTIL YOU LOOK AT IT. The game asks for this menu on every right
+    click, and asking BuildLogic about every recipe is the expensive part. Opening the context
+    menu only adds one line; each submenu is filled when its option is first highlighted, and
+    each tooltip is written when its recipe is.
 ]]
 
 LXContextBuild = LXContextBuild or {}
 local M = LXContextBuild
 
--- Build categories, in menu order. 'key' is BuildLogic's own category name.
+-- Main categories, in menu order. 'key' is BuildLogic's own category name. Any other category,
+-- the game's or a mod's, goes under "More".
 M.CATEGORIES = {
     { key = "Carpentry", text = "UI_LXCB_cat_carpentry" },
     { key = "Welding", text = "UI_LXCB_cat_welding" },
@@ -27,6 +30,8 @@ M.CATEGORIES = {
     { key = "Furniture", text = "UI_LXCB_cat_furniture" },
     { key = "Outdoors", text = "UI_LXCB_cat_outdoors" },
 }
+-- Not things you place with a build cursor: they act on an existing wall or window.
+M.EXCLUDED = { ["Debug"] = true, ["Wall Coverings"] = true, ["Barricades"] = true }
 
 -- Grouped by the recipe's internal name (order matters: first match wins).
 M.GROUPS = {
@@ -46,20 +51,19 @@ M.GROUPS = {
     { key = "water", text = "UI_LXCB_grp_water", match = { "raincollector" } },
 }
 M.OTHERS = { key = "others", text = "UI_LXCB_grp_others" }
-M.MAX_FLAT = 9 -- categories with few recipes are listed without subgroups
+M.MAX_FLAT = 9   -- categories with few recipes are listed without subgroups
+M.MAX_RECENT = 8 -- pieces remembered per character
 
-local opt = { enabled = true, counts = true }
+-- What to list: everything, only what the character knows how to build, or only what can be built now.
+local SHOW_ALL, SHOW_KNOWN, SHOW_READY = 1, 2, 3
+local opt = { enabled = true, counts = true, show = SHOW_ALL }
 
 local function log(msg) print("[LX_ContextBuild] " .. tostring(msg)) end
 
--- Label plus "available/total", if that option is on.
-local function withCount(label, available, total)
-    if not opt.counts then return label end
-    return label .. " (" .. available .. "/" .. total .. ")"
-end
-
 -- ---------------------------------------------------------------- catalogue (once)
-local catalog = nil -- [categoryKey] = { {recipe, name, display, group}, ... }
+-- { byName = { [recipe name] = entry }, main = { category, ... }, more = { category, ... } }
+-- entry = { recipe, name, display, group }     category = { title, entries }
+local catalog = nil
 
 local function groupKeyFor(name)
     local low = string.lower(name or "")
@@ -71,17 +75,22 @@ local function groupKeyFor(name)
     return M.OTHERS.key
 end
 
+-- The name the game's own build window shows. A mod that did not translate its category gets it as written.
+local function categoryTitle(key)
+    local id = "IGUI_CraftingCategories_" .. string.upper(string.sub(key, 1, 1)) .. string.sub(key, 2)
+    local text = getText(id)
+    return text ~= id and text or key
+end
+
 local function buildCatalog(player)
     local logic = BuildLogic.new(player, nil, nil)
     local all = logic:getAllBuildableRecipes()
-    local wanted = {}
-    for _, c in ipairs(M.CATEGORIES) do wanted[c.key] = true end
-    local cat = {}
+    local lists, result = {}, { byName = {}, main = {}, more = {} }
     for i = 0, all:size() - 1 do
         local recipe = all:get(i)
-        local key = recipe:getCategory()
+        local key = recipe:getCategory() or "Miscellaneous"
         local placeable = false
-        if key and wanted[key] then
+        if not M.EXCLUDED[key] then
             -- drop recipes with no placeable object (e.g. vanilla's Wooden_Windows is broken)
             local ok, obj = pcall(function()
                 logic:setRecipe(recipe)
@@ -94,18 +103,30 @@ local function buildCatalog(player)
             local name = recipe:getName()
             local display = recipe:getTranslationName()
             if not display or display == "" then display = name end
-            cat[key] = cat[key] or {}
-            table.insert(cat[key], { recipe = recipe, name = name, display = display, group = groupKeyFor(name) })
+            local entry = { recipe = recipe, name = name, display = display, group = groupKeyFor(name) }
+            lists[key] = lists[key] or {}
+            table.insert(lists[key], entry)
+            result.byName[name] = entry
         end
     end
-    for _, list in pairs(cat) do
+    for _, list in pairs(lists) do
         table.sort(list, function(a, b) return a.display < b.display end)
     end
-    return cat
+    for _, c in ipairs(M.CATEGORIES) do
+        if lists[c.key] then
+            table.insert(result.main, { title = getText(c.text), entries = lists[c.key] })
+            lists[c.key] = nil
+        end
+    end
+    for key, list in pairs(lists) do
+        table.insert(result.more, { title = categoryTitle(key), entries = list })
+    end
+    table.sort(result.more, function(a, b) return a.title < b.title end)
+    return result
 end
 
 -- ---------------------------------------------------------------- available inventory
--- Counts items (and drainable uses) across every reachable container, once per menu.
+-- Counts items (and drainable uses) across every reachable container, for the first tooltip shown.
 local function countItems(containers)
     local counts, uses = {}, {}
     for c = 0, containers:size() - 1 do
@@ -211,7 +232,18 @@ function M.onStopCraft(ctx)
     if not ok then log("onStopCraft: " .. tostring(err)) end
 end
 
+-- Most recent first, kept with the character.
+local function remember(player, name)
+    local data = player:getModData()
+    local recent = { name }
+    for _, other in ipairs(data.LXCB_recent or {}) do
+        if other ~= name and #recent < M.MAX_RECENT then table.insert(recent, other) end
+    end
+    data.LXCB_recent = recent
+end
+
 function M.onBuild(player, entry, logic)
+    remember(player, entry.name)
     local ok, err = pcall(function()
         local n = player:getPlayerNum()
         local containers = ISInventoryPaneContextMenu.getContainers(player)
@@ -238,73 +270,147 @@ function M.onBuild(player, entry, logic)
 end
 
 -- ---------------------------------------------------------------- menu
-local function addEntry(menu, tip, player, entry, logic, counts, uses)
-    local info = logic:getCachedRecipeInfo(entry.recipe)
-    local option = menu:addOption(entry.display, player, M.onBuild, entry, logic)
+-- session: what one opened menu shares, worked out as it is needed
+--   { player, logic, containers, counts, uses }
+
+local function infoOf(session, entry)
+    return session.logic:getCachedRecipeInfo(entry.recipe)
+end
+
+local function isShown(session, entry)
+    if opt.show == SHOW_ALL then return true end
+    local info = infoOf(session, entry)
+    if opt.show == SHOW_KNOWN then return info:isValid() end
+    return info:isAvailable()
+end
+
+local function shownOf(session, entries)
+    if opt.show == SHOW_ALL then return entries end
+    local list = {}
+    for _, e in ipairs(entries) do
+        if isShown(session, e) then table.insert(list, e) end
+    end
+    return list
+end
+
+local function label(session, text, entries)
+    if not opt.counts then return text end
+    local n = 0
+    for _, e in ipairs(entries) do
+        if infoOf(session, e):isAvailable() then n = n + 1 end
+    end
+    return text .. " (" .. n .. "/" .. #entries .. ")"
+end
+
+-- A submenu whose options are added the first time it is about to be seen.
+local function addLazyMenu(menu, text, fill)
+    local option = menu:addOption(text, nil, nil)
+    local sub = ISContextMenu:getNew(menu)
+    menu:addSubMenu(option, sub)
+    option.lxcbFill = function()
+        option.lxcbFill = nil
+        local ok, err = pcall(fill, sub)
+        if not ok then log("error filling the menu: " .. tostring(err)) end
+    end
+    option.onHighlightParams = {}
+    option.onHighlight = function(o, _, highlighted)
+        if highlighted and o.lxcbFill then o.lxcbFill() end
+    end
+    return option
+end
+
+-- The highlight is noticed when the menu is drawn. If the button is pressed before that, fill it first.
+if ISContextMenu and not ISContextMenu.lxcbWrapped then
+    ISContextMenu.lxcbWrapped = true
+    for _, name in ipairs({ "onMouseUp", "onJoypadDown", "onJoypadDirRight" }) do
+        local original = ISContextMenu[name]
+        ISContextMenu[name] = function(self, ...)
+            local option = self.options[self.mouseOver]
+            if option and option.lxcbFill then option.lxcbFill() end
+            return original(self, ...)
+        end
+    end
+end
+
+local function addEntry(session, menu, tip, entry, text)
+    local info = infoOf(session, entry)
+    local option = menu:addOption(text or entry.display, session.player, M.onBuild, entry, session.logic)
     if not info:isAvailable() then option.notAvailable = true end
     option.toolTip = tip
     option.onHighlightParams = {}
     option.onHighlight = function(_, _, highlighted)
         if not highlighted then return end
-        local ok, err = pcall(fillTooltip, tip, player, entry, info, counts, uses)
+        local ok, err = pcall(function()
+            if not session.counts then session.counts, session.uses = countItems(session.containers) end
+            fillTooltip(tip, session.player, entry, info, session.counts, session.uses)
+        end)
         if not ok then log("tooltip: " .. tostring(err)) end
     end
 end
 
-local function countAvailable(list, logic)
-    local n = 0
-    for _, e in ipairs(list) do
-        if logic:getCachedRecipeInfo(e.recipe):isAvailable() then n = n + 1 end
-    end
-    return n
+local function addEntries(session, menu, entries)
+    local tip = ISWorldObjectContextMenu.addToolTip()
+    for _, e in ipairs(entries) do addEntry(session, menu, tip, e) end
 end
 
-local function fillMenu(player, context, worldobjects)
-    if not catalog then catalog = buildCatalog(player) end
+local function fillCategory(session, menu, entries)
+    -- subgroups in M.GROUPS order, "Others" last
+    local byGroup, order = {}, {}
+    for _, e in ipairs(entries) do
+        byGroup[e.group] = byGroup[e.group] or {}
+        table.insert(byGroup[e.group], e)
+    end
+    for _, g in ipairs(M.GROUPS) do
+        if byGroup[g.key] then table.insert(order, g) end
+    end
+    if byGroup[M.OTHERS.key] then table.insert(order, M.OTHERS) end
+    if #entries <= M.MAX_FLAT or #order == 1 then return addEntries(session, menu, entries) end
+    for _, g in ipairs(order) do
+        local list = byGroup[g.key]
+        addLazyMenu(menu, label(session, getText(g.text), list), function(sub) addEntries(session, sub, list) end)
+    end
+end
 
-    local logic = BuildLogic.new(player, nil, nil)
-    logic:getAllBuildableRecipes() -- registers the recipes for getSelectedBuildObject()
-    local containers = ISInventoryPaneContextMenu.getContainers(player)
-    logic:setContainers(containers)
-    local counts, uses = countItems(containers)
-
-    local rootOption = context:addOption(getText("UI_LXCB_root"), worldobjects, nil)
-    local rootMenu = ISContextMenu:getNew(context)
-    context:addSubMenu(rootOption, rootMenu)
-
-    for _, c in ipairs(M.CATEGORIES) do
-        local entries = catalog[c.key]
-        if entries and #entries > 0 then
-            local label = withCount(getText(c.text), countAvailable(entries, logic), #entries)
-            local catOption = rootMenu:addOption(label, worldobjects, nil)
-            local catMenu = rootMenu:getNew(rootMenu)
-            context:addSubMenu(catOption, catMenu)
-
-            if #entries <= M.MAX_FLAT then
-                local tip = ISWorldObjectContextMenu.addToolTip()
-                for _, e in ipairs(entries) do addEntry(catMenu, tip, player, e, logic, counts, uses) end
-            else
-                -- subgroups in M.GROUPS order, "Others" last
-                local byGroup, order = {}, {}
-                for _, e in ipairs(entries) do
-                    if not byGroup[e.group] then byGroup[e.group] = {} end
-                    table.insert(byGroup[e.group], e)
-                end
-                for _, g in ipairs(M.GROUPS) do
-                    if byGroup[g.key] then table.insert(order, g) end
-                end
-                if byGroup[M.OTHERS.key] then table.insert(order, M.OTHERS) end
-                for _, g in ipairs(order) do
-                    local list = byGroup[g.key]
-                    local gText = withCount(getText(g.text), countAvailable(list, logic), #list)
-                    local gOption = catMenu:addOption(gText, worldobjects, nil)
-                    local gMenu = catMenu:getNew(catMenu)
-                    context:addSubMenu(gOption, gMenu)
-                    local tip = ISWorldObjectContextMenu.addToolTip()
-                    for _, e in ipairs(list) do addEntry(gMenu, tip, player, e, logic, counts, uses) end
-                end
-            end
+local function addCategories(session, menu, categories)
+    for _, c in ipairs(categories) do
+        local entries = shownOf(session, c.entries)
+        if #entries > 0 then
+            addLazyMenu(menu, label(session, c.title, entries), function(sub) fillCategory(session, sub, entries) end)
         end
+    end
+end
+
+local function fillRoot(player, menu)
+    if not catalog then catalog = buildCatalog(player) end
+    local session = { player = player, logic = BuildLogic.new(player, nil, nil),
+        containers = ISInventoryPaneContextMenu.getContainers(player) }
+    session.logic:getAllBuildableRecipes() -- registers the recipes for getSelectedBuildObject()
+    session.logic:setContainers(session.containers)
+
+    -- the last piece one press away, the ones before it in a submenu
+    local recent = {}
+    for _, name in ipairs(player:getModData().LXCB_recent or {}) do
+        local entry = catalog.byName[name]
+        if entry and isShown(session, entry) then table.insert(recent, entry) end
+    end
+    if recent[1] then
+        addEntry(session, menu, ISWorldObjectContextMenu.addToolTip(), recent[1], getText("UI_LXCB_repeat", recent[1].display))
+        table.remove(recent, 1)
+    end
+    if recent[1] then
+        addLazyMenu(menu, getText("UI_LXCB_recent"), function(sub) addEntries(session, sub, recent) end)
+    end
+
+    addCategories(session, menu, catalog.main)
+    local more = {}
+    for _, c in ipairs(catalog.more) do
+        if #shownOf(session, c.entries) > 0 then table.insert(more, c) end
+    end
+    if #more > 0 then
+        addLazyMenu(menu, getText("UI_LXCB_more"), function(sub) addCategories(session, sub, more) end)
+    end
+    if menu:isEmpty() then
+        menu:addOption(getText("UI_LXCB_nothing"), nil, nil).notAvailable = true
     end
 end
 
@@ -313,8 +419,7 @@ local function onFillWorldObjectContextMenu(playerNum, context, worldobjects, te
     local player = getSpecificPlayer(playerNum)
     if not player or player:isDead() or player:getVehicle() then return end
     if test then return ISWorldObjectContextMenu.setTest() end
-    local ok, err = pcall(fillMenu, player, context, worldobjects)
-    if not ok then log("error building the menu: " .. tostring(err)) end
+    addLazyMenu(context, getText("UI_LXCB_root"), function(sub) fillRoot(player, sub) end)
 end
 
 Events.OnFillWorldObjectContextMenu.Add(onFillWorldObjectContextMenu)
@@ -327,22 +432,29 @@ if PZAPI and PZAPI.ModOptions then
     local tEnabled = o:addTickBox("ENABLED", getText("UI_LXCB_enable"), true, getText("UI_LXCB_enable_tip"))
     local tCounts = o:addTickBox("COUNTS", getText("UI_LXCB_counts"), true, getText("UI_LXCB_counts_tip"))
 
-    -- Greys the counters switch out while the menu is off.
-    local function setCountsEnabled(on)
-        if tCounts and tCounts.setEnabled then pcall(tCounts.setEnabled, tCounts, on == true) end
+    local cShow = o:addComboBox("SHOW", getText("UI_LXCB_show"), getText("UI_LXCB_show_tip"))
+    cShow:addItem(getText("UI_LXCB_show_all"), true)
+    cShow:addItem(getText("UI_LXCB_show_known"), false)
+    cShow:addItem(getText("UI_LXCB_show_ready"), false)
+
+    -- Greys the other settings out while the menu is off.
+    local function setRestEnabled(on)
+        tCounts:setEnabled(on == true)
+        cShow:setEnabled(on == true)
     end
 
-    o.apply = function(self)
+    o.apply = function()
         opt.enabled = tEnabled:getValue() == true
         opt.counts = tCounts:getValue() == true
-        setCountsEnabled(opt.enabled)
+        opt.show = cShow:getValue()
+        setRestEnabled(opt.enabled)
     end
 
     -- onChange runs on the click, BEFORE the options screen writes the new value into the
     -- option (MainOptions does that in its own apply()), so getValue() would still hand back
     -- the previous one here. Use the value we are given, and only touch the greying: the real
     -- settings are read in apply(), which PZAPI calls right after committing every value.
-    tEnabled.onChange = function(self, value) setCountsEnabled(value) end
+    tEnabled.onChange = function(_, value) setRestEnabled(value) end
 
     -- PZAPI does not call apply() on load: force it on menu entry and on game start.
     Events.OnMainMenuEnter.Add(function() o:apply() end)
