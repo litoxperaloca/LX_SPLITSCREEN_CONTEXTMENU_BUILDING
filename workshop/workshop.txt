@@ -21,7 +21,7 @@ description=[b]Full details in English, Spanish and Russian:[/b] [url=https://gi
 description=
 description=[hr][/hr]
 description=[h2]Español[/h2]
-description=Menu de construccion estilo B41 para Project Zomboid Build 42 (B42), pensado para pantalla dividida (splitscreen, split screen, coop local) donde la ventana de construccion de B42 no entra. Mouse y mando.
+description=Menú de construcción estilo B41 para Project Zomboid Build 42 (B42), pensado para pantalla dividida (splitscreen, split screen, coop local) donde la ventana de construcción de B42 no entra. Mouse y mando.
 description=La ventana de construcción de B42 es más ancha que media pantalla. En pantalla dividida directamente no se puede usar. Esto devuelve la construcción al menú contextual.
 description=
 description=[h2]Qué hace[/h2]

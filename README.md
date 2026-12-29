@@ -6,7 +6,7 @@
 
 > B42's build window is wider than half a screen. In split-screen you simply cannot use it. This puts building back in the context menu.
 
-`Project Zomboid B42.21+` · `v1.2.0` · `CC0`
+`Project Zomboid B42.21+` · `v1.3.0` · `CC0`
 
 [English](#english) · [Español](#español) · [Русский](#русский)
 
@@ -31,6 +31,9 @@ B42 keeps improving controller support, but it is still rough, and the aim-and-s
 - **Tooltips that answer the question** — Each entry shows the skill it needs and your level, whether the recipe still has to be learned from a book, every material and tool with how much you are carrying versus how much it takes, in green or red. You know why something is greyed out without opening anything.
 - **Same engine as the vanilla window** — It drives the game's own `BuildLogic` and placement cursor, so skill checks, recipe validity, material consumption and the build action itself are identical to vanilla. It is the interface that changes, not the rules.
 - **Keeps building** — After you place a piece the cursor stays armed for the next one, like B41. B cancels. D-pad moves, LB/RB rotate, A builds.
+- **Repeat and Recent** — The last piece you built is the first entry, and the 8 before it are one submenu away. Each character has their own.
+- **Shorter lists** — Show everything, only what you know how to build, or only what you can build right now.
+- **Other mods' categories** — Anything outside the five main ones is under **More**, the game's and the ones mods add.
 
 ### Requirements
 
@@ -53,7 +56,7 @@ Subscribe on the Workshop page. Steam downloads it; then start Project Zomboid, 
 
 ### Options
 
-Options → MODS → **LX Split-Screen Quick Build**. Show or hide the menu, and show or hide the available/total counters.
+Options → MODS → **LX Split-Screen Quick Build**. Show or hide the menu and the available/total counters, and choose what to list.
 
 ### Notes
 
@@ -105,6 +108,9 @@ La B42 viene mejorando el soporte de mando, pero todavía deja mucho que desear,
 - **Tooltips que contestan la pregunta** — Cada entrada muestra la habilidad que pide y tu nivel, si la receta todavía hay que aprenderla de un libro, y cada material y herramienta con cuánto llevás contra cuánto hace falta, en verde o rojo. Sabés por qué algo está gris sin abrir nada.
 - **El mismo motor que la ventana vanilla** — Usa el `BuildLogic` y el cursor de colocación del propio juego, así que los chequeos de habilidad, la validez de la receta, el consumo de materiales y la acción de construir son idénticos a vanilla. Cambia la interfaz, no las reglas.
 - **Sigue construyendo** — Después de colocar una pieza el cursor queda armado para la siguiente, como en B41. B cancela. La cruceta mueve, LB/RB rotan, A construye.
+- **Repetir y Recientes** — La última pieza que construiste es la primera opción, y las 8 anteriores están en un submenú. Cada personaje tiene las suyas.
+- **Listas más cortas** — Mostrá todo, solo lo que sabés construir, o solo lo que podés construir ahora.
+- **Categorías de otros mods** — Lo que no entra en las cinco principales está en **Más**: las del juego y las que agregan otros mods.
 
 ### Requisitos
 
@@ -128,7 +134,7 @@ alcanza para todos los jugadores.
 
 ### Opciones
 
-Opciones → MODS → **LX Pantalla dividida: construcción rápida**. Mostrar u ocultar el menú, y mostrar u ocultar los contadores disponibles/total.
+Opciones → MODS → **LX Pantalla dividida: construcción rápida**. Mostrar u ocultar el menú y los contadores disponibles/total, y elegir qué se muestra.
 
 ### Notas
 
@@ -154,8 +160,8 @@ Si estos mods te arreglaron el coop, podés invitarme un café — [![ko-fi](htt
 - [LX Split-Screen Skills Boost](https://github.com/litoxperaloca/LX_SPLITSCREEN_SKILLS_IMPROVE) — Un piso de habilidades configurable por personaje local.
 - [LX Theodore Split-Screen Fix](https://github.com/litoxperaloca/LX_TheodoreSplit) — Theodore, el NPC familiar, reacciona a todos los jugadores locales y anda con mando.
 - [LX NPC Bases Split-Screen Fix](https://github.com/litoxperaloca/LX_NPCBasesSplit) — Los asentamientos de bandidos se abren en tu mitad de pantalla, andan con mando, y siguen apareciendo mientras viajas.
-- [LX HydeCo Underground Split-Screen Fix](https://github.com/litoxperaloca/LX_HydeCoSplit) — Cada jugador tiene su propio panel de respiracion bajo tierra, abierto y manejado con su propio mando.
-- [LX Heli Pack Split-Screen Fix](https://github.com/litoxperaloca/LX_HeliPackSplit) — Los dos jugadores pueden volar los helicopteros, cada uno con su mando y control analogico.
+- [LX HydeCo Underground Split-Screen Fix](https://github.com/litoxperaloca/LX_HydeCoSplit) — Cada jugador tiene su propio panel de respiración bajo tierra, abierto y manejado con su propio mando.
+- [LX Heli Pack Split-Screen Fix](https://github.com/litoxperaloca/LX_HeliPackSplit) — Los dos jugadores pueden volar los helicópteros, cada uno con su mando y control analogico.
 
 ---
 
@@ -180,6 +186,9 @@ B42 продолжает улучшать поддержку контролле�
 - **Подсказки, которые отвечают на вопрос** — У каждого пункта видно нужный навык и ваш уровень, нужно ли ещё изучить рецепт по книге, а также каждый материал и инструмент с тем, сколько у вас есть против того, сколько требуется, зелёным или красным. Вы понимаете, почему пункт недоступен, ничего не открывая.
 - **Тот же движок, что и у обычного окна** — Используется собственный `BuildLogic` игры и её курсор размещения, поэтому проверки навыков, валидность рецепта, расход материалов и само действие строительства идентичны обычным. Меняется интерфейс, а не правила.
 - **Продолжает строить** — После установки детали курсор остаётся готовым к следующей, как в B41. B отменяет. Крестовина перемещает, LB/RB поворачивают, A строит.
+- **Повтор и недавние** — Последняя построенная деталь стоит первой, а 8 предыдущих — в подменю. У каждого персонажа свои.
+- **Короткие списки** — Показывать всё, только то, что вы умеете строить, или только то, что можно построить сейчас.
+- **Категории других модов** — Всё, кроме пяти основных, находится в разделе **Ещё**.
 
 ### Требования
 
@@ -203,7 +212,7 @@ B42 продолжает улучшать поддержку контролле�
 
 ### Настройки
 
-Настройки → МОДЫ → **LX Разделённый экран: быстрое строительство**. Показывать или скрывать меню, показывать или скрывать счётчики доступно/всего.
+Настройки → МОДЫ → **LX Разделённый экран: быстрое строительство**. Показывать или скрывать меню и счётчики доступно/всего, выбирать, что показывать.
 
 ### Примечания
 

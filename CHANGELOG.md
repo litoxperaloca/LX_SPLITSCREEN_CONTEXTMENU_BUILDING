@@ -2,6 +2,18 @@
 
 All notable changes to **LX Split-Screen Quick Build**.
 
+## v1.3.0
+
+### Added
+
+- "Repeat" builds the last piece again, and "Recent" keeps the 8 before it. Each character has their own, saved with the game.
+- "What to list": everything, only what you know how to build, or only what you can build now.
+- Every other category is under "More": the game's (Farming, Blacksmithing, Pottery...) and the ones other mods add, with the name the game's own window shows.
+
+### Changed
+
+- Opening the context menu no longer asks the game about any recipe. Each submenu is filled when you highlight it.
+
 ## v1.2.0
 
 ### Changed in this version
